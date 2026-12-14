@@ -32,9 +32,11 @@ AI (Claude) generated this app. Examples:
 **1. First version**
 - Prompt: screenshots of the pre-task document
 - Output: Vue page, Express REST API and SQLite database
-- How I checked it and why: _write what you tested_
+- How I checked it and why: I ran it locally and added notes to make sure they save and show correctly.
 
 **2. Search and styling**
-- Prompt: "can you just make me a complete"
+- Prompt: asked the AI to complete the app
 - Output: search box, last-updated time, new header and hover shadow
-- How I checked or changed it and why: _write what you did_
+- How I checked it and why: I ran the new version and checked the layout. I tested search to make sure it finds the right note.
+
+  ![Notes app screenshot](screenshot.png)
