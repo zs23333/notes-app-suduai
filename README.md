@@ -4,7 +4,7 @@ A notes app with create, read, update and delete (with confirmation).
 
 **Stack:** Vue 3, Node.js with Express, SQLite (built into Node)
 
-**Live URL:** _add after deploying_
+**Live URL:** https://railway.app
 
 ## Run locally
 Needs Node.js 22.13 or newer.
