@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<style>
+  :root { --bg:#eef1f6; --ink:#1c2541; --paper:#fff; --blue:#2f5bea; --red:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:900px; margin:auto; padding:24px 16px; display:grid; gap:24px; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); align-items:start; }
+  h1 { grid-column:1/-1; margin:0; padding:16px 20px; background:var(--ink); color:#fff; border-radius:8px; }
+  small { display:inline-block; margin-bottom:8px; color:#5a6482; }
+  article:hover { box-shadow:0 4px 14px #1c254122; }
+  @media (max-width:700px) { main { grid-template-columns:minmax(0,1fr); } }
+  form, article { background:var(--paper); border-radius:8px; padding:16px; }
+  article { border-left:4px solid var(--blue); margin-bottom:12px; overflow-wrap:anywhere; }
+  article p { white-space:pre-wrap; }
+  input, textarea { width:100%; font:inherit; padding:8px; margin-bottom:12px; border:1px solid #aab; border-radius:4px; }
+  button { font:inherit; padding:6px 14px; margin-right:8px; border:1px solid var(--blue); border-radius:4px; background:var(--blue); color:#fff; cursor:pointer; }
+  button.plain { background:transparent; color:var(--blue); }
+  button.danger { background:transparent; color:var(--red); border-color:var(--red); }
+  .error { grid-column:1/-1; color:var(--red); margin:0; }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>Notes</h1>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+  <form @submit.prevent="save">
+    <h2>{{ form.id ? 'Edit note' : 'New note' }}</h2>
+    <label>Title<input v-model="form.title" required></label>
+    <label>Content<textarea v-model="form.content" rows="8"></textarea></label>
+    <button :disabled="busy">{{ form.id ? 'Save changes' : 'Add note' }}</button>
+    <button v-if="form.id" type="button" class="plain" @click="reset">Cancel</button>
+  </form>
+
+  <section>
+    <input v-if="notes.length" v-model="search" type="search" placeholder="Search notes" aria-label="Search notes">
+    <p v-if="notes.length && !shown.length">No notes match your search.</p>
+    <p v-if="!notes.length">No notes yet. Add your first one with the form.</p>
+    <article v-for="note in shown" :key="note.id">
+      <h3>{{ note.title }}</h3>
+      <p>{{ note.content }}</p>
+      <small>Updated {{ date(note.updated_at) }}</small><br>
+      <button class="plain" @click="edit(note)">Edit</button>
+      <button class="danger" @click="remove(note)">Delete</button>
+    </article>
+  </section>
+</main>
+
+<script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script>
+const { createApp, ref, computed, onMounted } = Vue;
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch('/api/notes' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Request failed.');
+  return res.status === 204 ? null : res.json();
+}
+
+createApp({
+  setup() {
+    const notes = ref([]);
+    const form = ref({ id: null, title: '', content: '' });
+    const error = ref('');
+    const busy = ref(false);
+    const search = ref('');
+    const shown = computed(() => {
+      const q = search.value.toLowerCase();
+      return notes.value.filter(n => (n.title + ' ' + n.content).toLowerCase().includes(q));
+    });
+    // SQLite stores UTC time, so convert it to local time
+    const date = (t) => new Date(t.replace(' ', 'T') + 'Z').toLocaleString();
+
+    const load = async () => { notes.value = await api(''); };
+    const reset = () => { form.value = { id: null, title: '', content: '' }; };
+    const edit = (note) => { form.value = { ...note }; window.scrollTo(0, 0); };
+
+    // Shows any API error on screen
+    async function run(task) {
+      error.value = '';
+      busy.value = true;
+      try { await task(); }
+      catch (e) { error.value = e.message; }
+      finally { busy.value = false; }
+    }
+
+    const save = () => run(async () => {
+      const { id, title, content } = form.value;
+      await api(id ? `/${id}` : '', id ? 'PUT' : 'POST', { title, content });
+      reset();
+      await load();
+    });
+
+    const remove = (note) => {
+      if (!confirm(`Delete "${note.title}"?`)) return;
+      run(async () => {
+        await api(`/${note.id}`, 'DELETE');
+        if (form.value.id === note.id) reset();
+        await load();
+      });
+    };
+
+    onMounted(() => run(load));
+    return { search, shown, date, notes, form, error, busy, save, edit, remove, reset };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
